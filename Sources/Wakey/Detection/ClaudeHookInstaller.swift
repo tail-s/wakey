@@ -45,7 +45,18 @@ enum ClaudeHookInstaller {
         try? FileManager.default.removeItem(at: sessionsDirectory)
     }
 
+    /// Rewrites the hook script when an earlier version of Wakey installed an older one.
+    /// Only touches Wakey's own script, never `~/.claude/settings.json`.
+    static func updateScriptIfInstalled() {
+        guard FileManager.default.fileExists(atPath: scriptURL.path),
+              (try? String(contentsOf: scriptURL, encoding: .utf8)) != ClaudeHooks.script else { return }
+        try? ClaudeHooks.script.write(to: scriptURL, atomically: true, encoding: .utf8)
+        try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: scriptURL.path)
+    }
+
     /// True when at least one Claude Code session has started and not finished.
+    /// A session is over when its Claude Code process is gone (quit, crashed or
+    /// killed without a Stop hook), or after `staleAfter` when the process is unknown.
     static func hasActiveSession() -> Bool {
         let fileManager = FileManager.default
         guard let files = try? fileManager.contentsOfDirectory(
@@ -54,13 +65,19 @@ enum ClaudeHookInstaller {
         var active = false
         for file in files {
             let modified = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
-            if Date().timeIntervalSince(modified) > staleAfter {
+            let contents = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+            let processGone = ClaudeHooks.agentPID(inMarker: contents).map { !isRunning($0) } ?? false
+            if processGone || Date().timeIntervalSince(modified) > staleAfter {
                 try? fileManager.removeItem(at: file)
             } else {
                 active = true
             }
         }
         return active
+    }
+
+    private static func isRunning(_ pid: Int32) -> Bool {
+        kill(pid, 0) == 0 || errno == EPERM
     }
 
     private static func readSettings() throws -> [String: Any] {

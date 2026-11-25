@@ -5,9 +5,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Choose how long to stay awake between tasks:** always, only while someone is connected over SSH or Screen Sharing, or up to 1 or 3 hours after the last AI task. The menu shows who is connected.
+- **Notifications** when Wakey lets the Mac sleep because the battery reached your floor, the power adapter was unplugged, the Mac got hot, or the timer ended. Turn them off in Settings › General.
+- **Time left on the timer** next to the menu bar icon.
+- **Install with Homebrew:** `brew tap tail-s/wakey https://github.com/tail-s/wakey` and `brew install --cask tail-s/wakey/wakey`.
+
+### Fixed
+
+- Claude Code started from the terminal is now detected when it was installed with Claude Code's own installer or with npm, and Codex when it was installed with Homebrew.
+- With Claude Code signals added, a Claude Code session that quits or crashes without finishing no longer keeps the Mac awake for hours. Wakey updates its hook script by itself; you don't need to add the signals again.
+
 ### For developers
 
 - Release builds retry stapling the notarization ticket up to 5 times, so a dropped connection to Apple no longer fails the release.
+- Each release updates `Casks/wakey.rb` on `main` with the new version and checksum.
 
 ## [0.1.0] - 2026-11-05
 
@@ -39,15 +52,12 @@ The first release.
 
 These versions are planned and may change.
 
-### 0.2.0 — Better feedback
-
-- Notifications when Wakey lets the Mac sleep: battery floor, heat, or timer.
-- The menu bar icon shows the time left on the timer.
-- Turn-finished signals from the Codex command-line tool.
-
 ### 0.3.0 — Convenience
 
+- Turn-finished signals from the Codex command-line tool.
+- Watch agents that aren't in the list, such as Gemini CLI or aider.
 - Automatic updates.
+- A command-line tool, for example `wakey hold 2h`.
 - A keyboard shortcut to turn auto mode on and off.
 - Actions for the Shortcuts app.
 

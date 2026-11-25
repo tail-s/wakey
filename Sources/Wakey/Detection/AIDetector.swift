@@ -1,6 +1,7 @@
 import AppKit
 import Darwin
 import IOKit.pwr_mgt
+import WakeyCore
 
 enum AIApp: String, CaseIterable, Identifiable {
     case claude, chatGPT, antigravity, terminal
@@ -86,10 +87,10 @@ final class AIDetector {
         let elapsed = lastSampleTime == 0 ? 0 : now - lastSampleTime
         var cpuNow: [pid_t: UInt64] = [:]
         for process in Self.processes() {
-            let isAntigravity = process.path.contains("/Antigravity.app/") && process.name.hasPrefix("language_server")
-            // Agents bundled inside apps (Claude desktop, ChatGPT) are covered above.
-            let isTerminal = (process.name == "claude" || process.name == "codex") && !process.path.contains(".app/")
-            guard isAntigravity || isTerminal else { continue }
+            let arguments = AgentProcess.needsArguments(path: process.path) ? Self.arguments(of: process.pid) : []
+            guard let kind = AgentProcess.classify(path: process.path, arguments: arguments) else { continue }
+            let isAntigravity = kind == .antigravity
+            let isTerminal = kind == .terminal
             if isTerminal { status.running.insert(.terminal) }
             guard let cpu = cpuTimeNanoseconds(process.pid) else { continue }
             cpuNow[process.pid] = cpu
@@ -110,6 +111,16 @@ final class AIDetector {
         guard proc_pidinfo(pid, PROC_PIDTASKINFO, 0, &info, size) == size else { return nil }
         let ticks = info.pti_total_user + info.pti_total_system
         return ticks * UInt64(timebase.numer) / UInt64(timebase.denom)
+    }
+
+    /// Command-line arguments of one of the user's own processes (others can't be read).
+    private static func arguments(of pid: pid_t) -> [String] {
+        var mib: [Int32] = [CTL_KERN, KERN_PROCARGS2, pid]
+        var size = 0
+        guard sysctl(&mib, 3, nil, &size, nil, 0) == 0, size > 0 else { return [] }
+        var buffer = [UInt8](repeating: 0, count: size)
+        guard sysctl(&mib, 3, &buffer, &size, nil, 0) == 0 else { return [] }
+        return AgentProcess.parseArguments(Array(buffer.prefix(size)))
     }
 
     private static func processes() -> [(pid: pid_t, path: String, name: String)] {

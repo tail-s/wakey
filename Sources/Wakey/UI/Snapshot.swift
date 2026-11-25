@@ -63,6 +63,35 @@ enum Snapshot {
                 to: folder.appendingPathComponent("\(name).png")
             )
         }
+        // "Stay awake between tasks" limited to remote sessions, with the timer running.
+        model.language = .korean
+        model.remoteStandby = true
+        model.standbyScope = .whileConnected
+        model.timer = .hour1
+        model.refresh()
+        write(
+            bitmap(MenuPanel().environmentObject(model).background(Color(nsColor: .windowBackgroundColor)), dark: false),
+            to: folder.appendingPathComponent("menu-ko-light-remote.png")
+        )
+
+        // The menu bar icon with the time left on the timer, in every language.
+        let icons = VStack(alignment: .leading, spacing: 8) {
+            ForEach(AppLanguage.allCases) { language in
+                HStack(spacing: 16) {
+                    ForEach([25, 60, 65, 120], id: \.self) { minutes in
+                        Image(nsImage: MenuBarIcon.image(
+                            active: true, lidMode: false,
+                            text: AppModel.shortDuration(minutes: minutes, language: language)
+                        ))
+                    }
+                }
+            }
+        }
+        .padding(10)
+        .background(Color(nsColor: .windowBackgroundColor))
+        write(bitmap(icons, dark: false), to: folder.appendingPathComponent("menubar-timer-light.png"))
+        write(bitmap(icons, dark: true), to: folder.appendingPathComponent("menubar-timer-dark.png"))
+
         print("Saved snapshots to \(folder.path)")
     }
 

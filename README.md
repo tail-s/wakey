@@ -37,6 +37,13 @@
 2. Open it and drag **Wakey** into the **Applications** folder.
 3. Open Wakey from Applications. Its icon appears in the menu bar.
 
+Or install with [Homebrew](https://brew.sh):
+
+```bash
+brew tap tail-s/wakey https://github.com/tail-s/wakey
+brew install --cask tail-s/wakey/wakey
+```
+
 Needs macOS 13 Ventura or later. Works on Apple silicon and Intel Macs.
 
 ## Getting started
@@ -48,10 +55,11 @@ Click the Wakey icon in the menu bar, then:
 | Keep the Mac awake while AI works | Turn on **Stay awake while AI works**. That's usually all you need |
 | Use clamshell mode (lid closed, external monitor) | Nothing extra. Wakey turns lid mode on by itself |
 | Turn off the screen but keep the AI running | Click **Turn off screen and step away**. In clamshell mode, use this instead of the monitor's power button |
-| Control your AI from your phone | Turn on **Stay awake between tasks**, so the Mac stays reachable while the AI is idle |
+| Control your AI from your phone | Turn on **Stay awake between tasks**, so the Mac stays reachable while the AI is idle. In Settings, choose how long: always, only while you're connected over SSH or Screen Sharing, or up to 1 or 3 hours after the last task |
 | Keep going on battery | Turn on **Keep on battery**. Wakey still lets go at 20% |
 | Close the lid with no monitor | Turn on **Keep going with the lid closed and no display**. The Mac sleeps as soon as the work ends |
-| Stop after a while | Pick **30 min**, **1 hr** or **2 hr** under Timer |
+| Stop after a while | Pick **30 min**, **1 hr** or **2 hr** under Timer. The time left shows next to the menu bar icon |
+| Know when Wakey lets go | Nothing extra. Wakey sends a notification when it lets the Mac sleep because the battery runs low, the Mac gets hot, the power is unplugged or the timer ends |
 | Switch things on by hand | Open **Advanced** |
 
 **Lid mode needs your OK once.** Open **Settings › General › Lid mode**, click **Install…**, then allow Wakey in
@@ -86,7 +94,7 @@ When you stop using your Mac, it goes through these stages. **Your AI only stops
 
 Open **Settings** from the menu (⌘,):
 
-- **General** — language, light or dark mode, open at login, stay awake between tasks, when to let go after the AI finishes, the battery level to stop at, and lid mode.
+- **General** — language, light or dark mode, open at login, stay awake between tasks and for how long, when to let go after the AI finishes, the battery level to stop at, notifications, and lid mode.
 - **Detection** — choose which AI apps to watch, and add Claude Code signals for exact start and finish detection.
 - **About** — version and what's new.
 
@@ -105,7 +113,7 @@ Wakey turns it off by itself when the Mac gets hot, when the battery reaches you
 They add small start and finish hooks to `~/.claude/settings.json`, and keep a backup of the original. Click **Remove** in Settings › Detection to take them out again.
 
 **How do I uninstall Wakey?**
-In Settings, remove the lid mode helper and Claude Code signals if you added them. Then quit Wakey and move it from Applications to the Trash.
+In Settings, remove the lid mode helper and Claude Code signals if you added them. Then quit Wakey and move it from Applications to the Trash, or run `brew uninstall --cask wakey` if you installed it with Homebrew.
 
 **Something isn't working, or I have an idea.**
 Please [open an issue](https://github.com/tail-s/wakey/issues). Feedback is very welcome.

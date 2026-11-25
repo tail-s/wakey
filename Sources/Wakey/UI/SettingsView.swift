@@ -71,11 +71,18 @@ private struct GeneralSettings: View {
                 Toggle(isOn: $model.remoteStandby) {
                     TitleAndCaption(title: model.t(.remoteStandbySettings), caption: model.t(.remoteStandbySubtitle))
                 }
+                Picker(model.t(.standbyScope), selection: $model.standbyScope) {
+                    ForEach(StandbyScope.allCases) { Text(model.standbyScopeText($0)).tag($0) }
+                }
+                .disabled(!model.remoteStandby)
                 Picker(model.t(.releaseAfter), selection: $model.releaseMinutes) {
                     ForEach([1, 5, 10], id: \.self) { Text(model.f(.minutesFormat, $0)).tag($0) }
                 }
                 Picker(model.t(.batteryFloor), selection: $model.batteryFloor) {
                     ForEach([10, 20, 30], id: \.self) { Text("\($0)%").tag($0) }
+                }
+                Toggle(isOn: $model.notify) {
+                    TitleAndCaption(title: model.t(.notify), caption: model.t(.notifySubtitle))
                 }
             }
 

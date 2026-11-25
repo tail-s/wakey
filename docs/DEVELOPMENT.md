@@ -37,6 +37,7 @@ Sources/Wakey/          menu bar app
 Sources/WakeyHelper/    privileged helper (SMAppService daemon) that runs `pmset -a disablesleep`
 Support/                Info.plist and the helper's launchd plist
 scripts/                build, DMG, notarization and icon scripts
+Casks/wakey.rb          Homebrew cask; this repository doubles as the tap
 ```
 
 - **Add a UI language:** add a case to `AppLanguage` and a table in `L10n.swift`. The tests fail if a key is missing.
@@ -50,7 +51,8 @@ scripts/                build, DMG, notarization and icon scripts
 3. Commit, then tag and push: `git tag -a v0.2.0 -m "Wakey 0.2.0" && git push origin main v0.2.0`.
 
 Pushing a tag such as `v0.2.0` makes GitHub Actions ([build.yml](../.github/workflows/build.yml)) run the tests, build a
-universal DMG, sign it with Developer ID, notarize it, and publish a GitHub release. Pushes to `main` and pull
+universal DMG, sign it with Developer ID, notarize it, publish a GitHub release, and point
+[Casks/wakey.rb](../Casks/wakey.rb) on `main` at the new DMG (a commit by github-actions, so pull before your next push). Pushes to `main` and pull
 requests only test and build. Signing and notarization run only when these repository secrets exist
 (Settings → Secrets and variables → Actions):
 

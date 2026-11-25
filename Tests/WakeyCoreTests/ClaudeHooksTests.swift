@@ -45,4 +45,17 @@ import Testing
         let removed = ClaudeHooks.removing(from: installed)
         #expect(removed["hooks"] == nil)
     }
+
+    @Test func readsAgentPIDFromMarkers() {
+        #expect(ClaudeHooks.agentPID(inMarker: "4821\n") == 4821)
+        #expect(ClaudeHooks.agentPID(inMarker: "\n") == nil)
+        // Wakey 0.1.0 wrote a timestamp; that must not be taken for a process ID.
+        #expect(ClaudeHooks.agentPID(inMarker: "1762358400\n") == nil)
+        #expect(ClaudeHooks.agentPID(inMarker: "1") == nil)
+    }
+
+    @Test func scriptRecordsTheAgentProcess() {
+        #expect(ClaudeHooks.script.contains("ps -o comm="))
+        #expect(ClaudeHooks.script.contains("echo \"$agent\""))
+    }
 }

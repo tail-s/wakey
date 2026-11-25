@@ -32,7 +32,9 @@ struct WakeyApp: App {
                 .environmentObject(model)
                 .preferredColorScheme(model.colorScheme)
         } label: {
-            Image(nsImage: MenuBarIcon.image(active: model.decision.isActive, lidMode: model.decision.lidMode))
+            Image(nsImage: MenuBarIcon.image(
+                active: model.decision.isActive, lidMode: model.decision.lidMode, text: model.menuBarText
+            ))
         }
         .menuBarExtraStyle(.window)
     }

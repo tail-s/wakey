@@ -57,6 +57,13 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case detectionNote
     case versionFormat, whatsNew, whatsNew1, whatsNew2, whatsNew3, openChangelog, openReadme
     case terminalAgentName
+
+    // Added in 0.2.0: standby scope, remote sessions, notifications
+    case standbyScope, standbyAlways, standbyWhileConnected, standbyUpTo1Hour, standbyUpTo3Hours
+    case heroRemoteSession, reasonRemoteSession, screenSharing, remoteNone, remoteConnectedFormat
+    case notify, notifySubtitle
+    case noticeBatteryFloorTitle, noticeBatteryFloorBodyFormat, noticeOnBatteryTitle, noticeOnBatteryBody
+    case noticeHotTitle, noticeHotBody, noticeTimerTitle, noticeTimerBody
 }
 
 public enum L10n {
@@ -186,12 +193,32 @@ public enum L10n {
         .detectionNote: "Wakey only checks app status. It never reads your prompts or code.",
         .versionFormat: "Version %@",
         .whatsNew: "What’s new",
-        .whatsNew1: "Auto mode keeps the Mac awake only while AI works",
-        .whatsNew2: "Lid mode keeps going with the lid closed",
-        .whatsNew3: "English, Korean, Japanese and dark mode",
+        .whatsNew1: "Stay awake only while a remote session is connected",
+        .whatsNew2: "Notifications when Wakey lets the Mac sleep",
+        .whatsNew3: "Time left on the timer in the menu bar",
         .openChangelog: "Full changelog",
         .openReadme: "README",
-        .terminalAgentName: "Terminal agent"
+        .terminalAgentName: "Terminal agent",
+        .standbyScope: "How long",
+        .standbyAlways: "Always",
+        .standbyWhileConnected: "While connected remotely (SSH, Screen Sharing)",
+        .standbyUpTo1Hour: "Up to 1 hour after the last task",
+        .standbyUpTo3Hours: "Up to 3 hours after the last task",
+        .heroRemoteSession: "Remote session connected",
+        .reasonRemoteSession: "Someone is connected remotely, so the Mac stays awake. The screen may still sleep.",
+        .screenSharing: "Screen Sharing",
+        .remoteNone: "Remote: no one connected",
+        .remoteConnectedFormat: "Remote: %@ connected",
+        .notify: "Notify when Wakey lets the Mac sleep",
+        .notifySubtitle: "When the battery runs low, the Mac gets hot, the power is unplugged, or the timer ends",
+        .noticeBatteryFloorTitle: "Battery low",
+        .noticeBatteryFloorBodyFormat: "The battery is at %d%%, so Wakey let the Mac sleep. AI work may stop.",
+        .noticeOnBatteryTitle: "Power adapter unplugged",
+        .noticeOnBatteryBody: "Wakey paused, so the Mac may sleep and AI work may stop. Turn on “Keep on battery” to keep going.",
+        .noticeHotTitle: "Mac is hot",
+        .noticeHotBody: "Lid mode is off until the Mac cools down. With the lid closed, the Mac may sleep.",
+        .noticeTimerTitle: "Timer ended",
+        .noticeTimerBody: "Wakey is off now, so the Mac sleeps as usual. Turn it back on from the menu bar."
     ]
 
     static let korean: [L10nKey: String] = [
@@ -304,12 +331,32 @@ public enum L10n {
         .detectionNote: "Wakey는 앱 상태만 확인해요. 프롬프트나 코드는 읽지 않아요.",
         .versionFormat: "버전 %@",
         .whatsNew: "새로운 기능",
-        .whatsNew1: "AI가 일할 때만 깨어 있는 자동 모드",
-        .whatsNew2: "덮개를 닫아도 계속되는 덮개 모드",
-        .whatsNew3: "영어·한국어·일본어, 다크 모드 지원",
+        .whatsNew1: "원격 접속 중일 때만 깨어 있기",
+        .whatsNew2: "Mac이 잠들 수 있게 되면 알림",
+        .whatsNew3: "메뉴바에 타이머 남은 시간 표시",
         .openChangelog: "전체 변경 내역",
         .openReadme: "README",
-        .terminalAgentName: "터미널 에이전트"
+        .terminalAgentName: "터미널 에이전트",
+        .standbyScope: "유지 시간",
+        .standbyAlways: "항상",
+        .standbyWhileConnected: "원격 접속(SSH, 화면 공유) 중일 때만",
+        .standbyUpTo1Hour: "마지막 작업 후 최대 1시간",
+        .standbyUpTo3Hours: "마지막 작업 후 최대 3시간",
+        .heroRemoteSession: "원격 접속 중",
+        .reasonRemoteSession: "원격으로 접속 중이라 Mac을 깨워 둬요. 화면은 꺼질 수 있어요.",
+        .screenSharing: "화면 공유",
+        .remoteNone: "원격 접속: 없음",
+        .remoteConnectedFormat: "원격 접속: %@ 연결됨",
+        .notify: "Mac이 잠들 수 있게 되면 알림",
+        .notifySubtitle: "배터리 부족, 과열, 전원 분리, 타이머 종료 때 알려 줘요",
+        .noticeBatteryFloorTitle: "배터리 부족",
+        .noticeBatteryFloorBodyFormat: "배터리가 %d%%라서 Wakey가 해제했어요. AI 작업이 멈출 수 있어요.",
+        .noticeOnBatteryTitle: "전원 어댑터 분리됨",
+        .noticeOnBatteryBody: "Wakey가 멈춰서 Mac이 잠들고 AI 작업이 멈출 수 있어요. 계속하려면 ‘배터리에서도 유지’를 켜세요.",
+        .noticeHotTitle: "Mac이 뜨거워요",
+        .noticeHotBody: "식을 때까지 덮개 모드를 껐어요. 덮개가 닫혀 있으면 Mac이 잠들 수 있어요.",
+        .noticeTimerTitle: "타이머 종료",
+        .noticeTimerBody: "Wakey가 꺼져서 Mac이 평소처럼 잠들어요. 메뉴바에서 다시 켤 수 있어요."
     ]
 
     static let japanese: [L10nKey: String] = [
@@ -422,11 +469,31 @@ public enum L10n {
         .detectionNote: "Wakeyはアプリの状態だけを確認します。プロンプトやコードは読みません。",
         .versionFormat: "バージョン %@",
         .whatsNew: "新機能",
-        .whatsNew1: "AIの作業中だけ起きておく自動モード",
-        .whatsNew2: "蓋を閉じても続く蓋モード",
-        .whatsNew3: "英語・韓国語・日本語、ダークモードに対応",
+        .whatsNew1: "リモート接続中だけ起きておく",
+        .whatsNew2: "Macがスリープできるようになったら通知",
+        .whatsNew3: "メニューバーにタイマーの残り時間を表示",
         .openChangelog: "すべての変更履歴",
         .openReadme: "README",
-        .terminalAgentName: "ターミナルのエージェント"
+        .terminalAgentName: "ターミナルのエージェント",
+        .standbyScope: "維持する時間",
+        .standbyAlways: "常に",
+        .standbyWhileConnected: "リモート接続中(SSH、画面共有)のみ",
+        .standbyUpTo1Hour: "最後の作業から最大1時間",
+        .standbyUpTo3Hours: "最後の作業から最大3時間",
+        .heroRemoteSession: "リモート接続中",
+        .reasonRemoteSession: "リモート接続中のため、Macを起こしておきます。画面は消えることがあります。",
+        .screenSharing: "画面共有",
+        .remoteNone: "リモート接続: なし",
+        .remoteConnectedFormat: "リモート接続: %@ 接続中",
+        .notify: "Macがスリープできるようになったら通知",
+        .notifySubtitle: "バッテリー不足、高温、電源の取り外し、タイマー終了のときに通知します",
+        .noticeBatteryFloorTitle: "バッテリー残量が少なくなりました",
+        .noticeBatteryFloorBodyFormat: "バッテリーが%d%%になったため、Wakeyは解除しました。AIの作業が止まることがあります。",
+        .noticeOnBatteryTitle: "電源アダプタが外れました",
+        .noticeOnBatteryBody: "Wakeyが一時停止したため、Macがスリープし、AIの作業が止まることがあります。続けるには「バッテリーでも維持」をオンにしてください。",
+        .noticeHotTitle: "Macが熱くなっています",
+        .noticeHotBody: "冷えるまで蓋モードをオフにしました。蓋が閉じているとMacがスリープすることがあります。",
+        .noticeTimerTitle: "タイマーが終了しました",
+        .noticeTimerBody: "Wakeyがオフになり、Macは通常どおりスリープします。メニューバーから再びオンにできます。"
     ]
 }

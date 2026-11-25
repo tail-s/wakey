@@ -94,3 +94,32 @@ jobs:
           fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Update Homebrew cask
+        if: env.RELEASE_TAG != ''
+        run: |
+          # Edits main's Casks/wakey.rb through the API, since this run may have checked out a tag.
+          FILE=Casks/wakey.rb
+          CURRENT="$(gh api "repos/$GITHUB_REPOSITORY/contents/$FILE?ref=main")"
+          echo "$CURRENT" | jq -r .content | tr -d '\n' | base64 -D > "$RUNNER_TEMP/old.rb"
+          OLD_VERSION="$(sed -nE 's/^  version "(.*)"/\1/p' "$RUNNER_TEMP/old.rb")"
+          # Never move the cask back to an older version (for example when re-releasing an old tag).
+          if [[ "$(printf '%s\n%s\n' "$OLD_VERSION" "$VERSION" | sort -V | tail -1)" != "$VERSION" ]]; then
+            echo "Cask is at $OLD_VERSION, newer than $VERSION; leaving it."
+            exit 0
+          fi
+          SHA256="$(shasum -a 256 "build/Wakey-$VERSION.dmg" | cut -d ' ' -f 1)"
+          sed -E "s/^  version \".*\"/  version \"$VERSION\"/; s/^  sha256 \".*\"/  sha256 \"$SHA256\"/" \
+            "$RUNNER_TEMP/old.rb" > "$RUNNER_TEMP/new.rb"
+          if cmp -s "$RUNNER_TEMP/old.rb" "$RUNNER_TEMP/new.rb"; then
+            echo "Cask already points at $VERSION."
+            exit 0
+          fi
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/$FILE" \
+            -f message="Update Homebrew cask to $VERSION" \
+            -f branch=main \
+            -f sha="$(echo "$CURRENT" | jq -r .sha)" \
+            -f content="$(base64 -i "$RUNNER_TEMP/new.rb")" > /dev/null
+          echo "Cask updated to $VERSION ($SHA256)."
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

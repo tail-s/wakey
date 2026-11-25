@@ -140,6 +140,9 @@ struct MenuPanel: View {
             StatusLine(symbol: "display", text: model.lidText)
             StatusLine(symbol: "sparkles", text: model.detectedText)
             StatusLine(symbol: "moon.zzz", text: model.blockingText)
+            if model.remoteStandby && model.standbyScope == .whileConnected {
+                StatusLine(symbol: "network", text: model.remoteText)
+            }
         }
         .padding(.horizontal, 6)
     }

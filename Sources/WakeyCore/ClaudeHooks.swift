@@ -72,6 +72,8 @@ public enum ClaudeHooks {
     }
 
     /// The script the hooks run. It only writes and deletes marker files.
+    /// A marker holds the process ID of the Claude Code process that ran the hook,
+    /// so Wakey can drop the marker as soon as that process is gone.
     public static let script = """
     #!/bin/sh
     # Wakey: marks a Claude Code session as working (start) or finished (stop).
@@ -81,10 +83,29 @@ public enum ClaudeHooks {
     id=$(sed -n 's/.*"session_id"[[:space:]]*:[[:space:]]*"\\([^"]*\\)".*/\\1/p' | head -n 1 | tr -cd 'A-Za-z0-9._-')
     [ -n "$id" ] || id="unknown"
     case "$1" in
-      start) date +%s > "$dir/$id" ;;
+      start)
+        # Walk up from the hook's shell to the Claude Code process.
+        agent=""
+        pid=$PPID
+        while [ -n "$pid" ] && [ "$pid" -gt 1 ] 2>/dev/null; do
+          case "$(ps -o comm= -p "$pid" 2>/dev/null)" in
+            *claude*|*/node) agent=$pid; break ;;
+          esac
+          pid=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ')
+        done
+        echo "$agent" > "$dir/$id" ;;
       stop) rm -f "$dir/$id" ;;
     esac
     exit 0
 
     """
+
+    /// The Claude Code process ID a marker file holds, if the hook found one.
+    /// Markers from Wakey 0.1.0 hold a timestamp instead, which is never a valid
+    /// process ID on macOS (those stay below 100000).
+    public static func agentPID(inMarker contents: String) -> Int32? {
+        guard let pid = Int32(contents.trimmingCharacters(in: .whitespacesAndNewlines)),
+              pid > 1, pid < 100_000 else { return nil }
+        return pid
+    }
 }

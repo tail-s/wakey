@@ -35,11 +35,23 @@ struct AppIconView: View {
 }
 
 /// Moon, "z" and a slash, drawn as a template image so macOS tints it for the menu bar.
+/// With `text` (the time left on the timer), the text is drawn to the right of the icon.
 enum MenuBarIcon {
-    static func image(active: Bool, lidMode: Bool) -> NSImage {
-        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
+    static func image(active: Bool, lidMode: Bool, text: String? = nil) -> NSImage {
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium),
+            .foregroundColor: NSColor.black
+        ]
+        let label = text.map { NSAttributedString(string: $0, attributes: attributes) }
+        let textWidth = label.map { ceil($0.size().width) + 4 } ?? 0
+        let image = NSImage(size: NSSize(width: 18 + textWidth, height: 18), flipped: false) { _ in
             guard let context = NSGraphicsContext.current else { return false }
             let ink = NSColor.black.withAlphaComponent(active ? 1 : 0.45)
+
+            if let label {
+                let height = label.size().height
+                label.draw(at: NSPoint(x: 22, y: (18 - height) / 2))
+            }
 
             // Crescent: a full moon with a smaller circle cut out of its upper right.
             ink.setFill()
@@ -79,7 +91,7 @@ enum MenuBarIcon {
             return true
         }
         image.isTemplate = true
-        image.accessibilityDescription = "Wakey"
+        image.accessibilityDescription = text.map { "Wakey, \($0)" } ?? "Wakey"
         return image
     }
 }
