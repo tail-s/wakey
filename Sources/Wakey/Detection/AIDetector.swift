@@ -40,23 +40,24 @@ struct AIStatus: Equatable {
     var running: Set<AIApp> = []
     /// AI apps that hold their own idle-sleep assertion right now.
     var holdingSleep: Set<AIApp> = []
+    /// Highest average CPU use of each app's agents, in percent (for `--status`).
+    var activity: [AIApp: Double] = [:]
 
     var isWorking: Bool { !working.isEmpty }
 }
 
-/// Decides whether AI apps are working, from the strongest signal available:
-/// 1. the app's own sleep assertion (Claude, ChatGPT/Codex),
-/// 2. Claude Code hook markers (exact start and finish),
-/// 3. CPU activity of agent processes (Antigravity, terminal agents).
+/// Decides whether AI agents are working, from:
+/// 1. Claude Code hook markers (exact start and finish), when the user added them,
+/// 2. the CPU that each agent process and the commands it runs use, averaged over a minute.
+///
+/// The apps' own sleep assertions only show up as "holding sleep": the Claude and
+/// ChatGPT apps can hold them for days while their agents sit idle.
 final class AIDetector {
     static let claudeBundleID = "com.anthropic.claudefordesktop"
     static let chatGPTBundleID = "com.openai.codex"
     static let antigravityBundleID = "com.google.antigravity"
-    /// Percent of one CPU core that counts as "working".
-    static let cpuThreshold = 3.0
 
-    private var lastCPU: [pid_t: UInt64] = [:]
-    private var lastSampleTime: UInt64 = 0
+    private var activity = ActivityTracker(window: 60)
     private let timebase: mach_timebase_info_data_t
 
     init() {
@@ -76,41 +77,65 @@ final class AIDetector {
         let holders = Self.bundleIDsHoldingIdleSleep()
         if holders.contains(Self.claudeBundleID) { status.holdingSleep.insert(.claude) }
         if holders.contains(Self.chatGPTBundleID) { status.holdingSleep.insert(.chatGPT) }
-        if watch.claude, status.holdingSleep.contains(.claude) || ClaudeHookInstaller.hasActiveSession() {
+        if watch.claude, ClaudeHookInstaller.hasActiveSession() {
             status.working.insert(.claude)
         }
-        if watch.chatGPT, status.holdingSleep.contains(.chatGPT) {
-            status.working.insert(.chatGPT)
-        }
 
-        let now = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
-        let elapsed = lastSampleTime == 0 ? 0 : now - lastSampleTime
-        var cpuNow: [pid_t: UInt64] = [:]
-        for process in Self.processes() {
+        let now = Double(clock_gettime_nsec_np(CLOCK_UPTIME_RAW)) / 1e9
+        let table = Self.processes()
+        var children: [pid_t: [pid_t]] = [:]
+        for process in table { children[process.parent, default: []].append(process.pid) }
+        var tracked = Set<Int32>()
+        for process in table {
             let arguments = AgentProcess.needsArguments(path: process.path) ? Self.arguments(of: process.pid) : []
             guard let kind = AgentProcess.classify(path: process.path, arguments: arguments) else { continue }
-            let isAntigravity = kind == .antigravity
-            let isTerminal = kind == .terminal
-            if isTerminal { status.running.insert(.terminal) }
-            guard let cpu = cpuTimeNanoseconds(process.pid) else { continue }
-            cpuNow[process.pid] = cpu
-            guard elapsed > 0, let before = lastCPU[process.pid], cpu >= before else { continue }
-            let percent = Double(cpu - before) / Double(elapsed) * 100
-            guard percent >= Self.cpuThreshold else { continue }
-            if isAntigravity, watch.antigravity { status.working.insert(.antigravity) }
-            if isTerminal, watch.terminal { status.working.insert(.terminal) }
+            let app = Self.app(for: kind)
+            if kind == .terminal { status.running.insert(.terminal) }
+            guard watch[app] else { continue }
+            activity.record(process.pid, time: now, cpu: treeCPUSeconds(process.pid, children: children))
+            tracked.insert(process.pid)
+            guard let percent = activity.averagePercent(process.pid) else { continue }
+            status.activity[app] = max(status.activity[app] ?? 0, percent)
+            if percent >= kind.workingThreshold { status.working.insert(app) }
         }
-        lastCPU = cpuNow
-        lastSampleTime = now
+        activity.forget(except: tracked)
         return status
     }
 
-    private func cpuTimeNanoseconds(_ pid: pid_t) -> UInt64? {
-        var info = proc_taskinfo()
-        let size = Int32(MemoryLayout<proc_taskinfo>.size)
-        guard proc_pidinfo(pid, PROC_PIDTASKINFO, 0, &info, size) == size else { return nil }
-        let ticks = info.pti_total_user + info.pti_total_system
-        return ticks * UInt64(timebase.numer) / UInt64(timebase.denom)
+    private static func app(for kind: AgentProcess.Kind) -> AIApp {
+        switch kind {
+        case .antigravity: return .antigravity
+        case .terminal: return .terminal
+        case .claudeApp: return .claude
+        case .codexApp: return .chatGPT
+        }
+    }
+
+    /// CPU seconds used by a process and everything it started: running descendants,
+    /// plus children that already finished (counted in their parent's rusage).
+    private func treeCPUSeconds(_ root: pid_t, children: [pid_t: [pid_t]]) -> Double {
+        var total = 0.0
+        var stack = [root]
+        var seen: Set<pid_t> = [root]
+        while let pid = stack.popLast() {
+            total += cpuSeconds(pid)
+            for child in children[pid] ?? [] where seen.insert(child).inserted {
+                stack.append(child)
+            }
+        }
+        return total
+    }
+
+    private func cpuSeconds(_ pid: pid_t) -> Double {
+        var info = rusage_info_v2()
+        let result = withUnsafeMutablePointer(to: &info) { pointer in
+            pointer.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
+                proc_pid_rusage(pid, RUSAGE_INFO_V2, $0)
+            }
+        }
+        guard result == 0 else { return 0 }
+        let ticks = info.ri_user_time + info.ri_system_time + info.ri_child_user_time + info.ri_child_system_time
+        return Double(ticks) * Double(timebase.numer) / Double(timebase.denom) / 1e9
     }
 
     /// Command-line arguments of one of the user's own processes (others can't be read).
@@ -123,18 +148,22 @@ final class AIDetector {
         return AgentProcess.parseArguments(Array(buffer.prefix(size)))
     }
 
-    private static func processes() -> [(pid: pid_t, path: String, name: String)] {
-        let estimate = proc_listallpids(nil, 0)
-        guard estimate > 0 else { return [] }
-        var pids = [pid_t](repeating: 0, count: Int(estimate) + 64)
-        let count = proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.size))
-        guard count > 0 else { return [] }
+    /// Every process with its parent and executable path.
+    private static func processes() -> [(pid: pid_t, parent: pid_t, path: String, name: String)] {
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_ALL, 0]
+        var size = 0
+        guard sysctl(&mib, 4, nil, &size, nil, 0) == 0, size > 0 else { return [] }
+        let stride = MemoryLayout<kinfo_proc>.stride
+        var list = [kinfo_proc](repeating: kinfo_proc(), count: size / stride + 32)
+        size = list.count * stride
+        guard sysctl(&mib, 4, &list, &size, nil, 0) == 0 else { return [] }
         var buffer = [CChar](repeating: 0, count: 4096)
-        var result: [(pid: pid_t, path: String, name: String)] = []
-        for pid in pids.prefix(Int(count)) where pid > 0 {
-            guard proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 else { continue }
+        var result: [(pid: pid_t, parent: pid_t, path: String, name: String)] = []
+        for entry in list.prefix(size / stride) {
+            let pid = entry.kp_proc.p_pid
+            guard pid > 0, proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 else { continue }
             let path = String(cString: buffer)
-            result.append((pid, path, (path as NSString).lastPathComponent))
+            result.append((pid, entry.kp_eproc.e_ppid, path, (path as NSString).lastPathComponent))
         }
         return result
     }

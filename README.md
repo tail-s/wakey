@@ -84,8 +84,8 @@ When you stop using your Mac, it goes through these stages. **Your AI only stops
 
 | App | How Wakey knows it's working |
 |---|---|
-| Claude Code (Claude app and terminal) | The app's own signal, or exact start and finish signals with Claude Code hooks |
-| ChatGPT (Codex) | The app's own signal |
+| Claude Code (Claude app and terminal) | How busy Claude Code and the commands it runs are, or exact start and finish signals with Claude Code hooks |
+| ChatGPT (Codex) | How busy Codex in the app and the commands it runs are |
 | Antigravity | Estimated from activity |
 | Terminal agents (`claude`, `codex`) | Process activity |
 | Cloud tasks (Claude chat, ChatGPT, Codex cloud, Claude Code on the web) | Nothing to do. They run on servers, not on your Mac |

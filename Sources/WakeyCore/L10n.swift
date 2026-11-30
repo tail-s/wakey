@@ -64,6 +64,7 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case notify, notifySubtitle
     case noticeBatteryFloorTitle, noticeBatteryFloorBodyFormat, noticeOnBatteryTitle, noticeOnBatteryBody
     case noticeHotTitle, noticeHotBody, noticeTimerTitle, noticeTimerBody
+    case reasonClamshellWithoutLidMode, reasonLidAwayWithoutLidMode
 }
 
 public enum L10n {
@@ -178,8 +179,8 @@ public enum L10n {
         .appChatGPT: "ChatGPT (Codex)",
         .appAntigravity: "Antigravity",
         .appTerminal: "Terminal agents (claude, codex)",
-        .signalClaude: "App signal, plus exact start and finish signals with Claude Code hooks",
-        .signalChatGPT: "App signal",
+        .signalClaude: "Activity of Claude Code in the app, or exact start and finish signals with Claude Code hooks",
+        .signalChatGPT: "Activity of Codex in the app",
         .signalAntigravity: "Estimated from activity",
         .signalTerminal: "Process activity",
         .statusWorking: "Working",
@@ -218,7 +219,9 @@ public enum L10n {
         .noticeHotTitle: "Mac is hot",
         .noticeHotBody: "Lid mode is off until the Mac cools down. With the lid closed, the Mac may sleep.",
         .noticeTimerTitle: "Timer ended",
-        .noticeTimerBody: "Wakey is off now, so the Mac sleeps as usual. Turn it back on from the menu bar."
+        .noticeTimerBody: "Wakey is off now, so the Mac sleeps as usual. Turn it back on from the menu bar.",
+        .reasonClamshellWithoutLidMode: "Clamshell detected, but lid mode is off. Turning off the monitor will sleep the Mac.",
+        .reasonLidAwayWithoutLidMode: "Lid mode is off, so closing the lid will sleep the Mac."
     ]
 
     static let korean: [L10nKey: String] = [
@@ -316,8 +319,8 @@ public enum L10n {
         .appChatGPT: "ChatGPT (Codex)",
         .appAntigravity: "Antigravity",
         .appTerminal: "터미널 에이전트 (claude, codex)",
-        .signalClaude: "앱 신호. Claude Code 훅을 추가하면 시작·종료를 정확히 감지",
-        .signalChatGPT: "앱 신호",
+        .signalClaude: "앱에서 실행하는 Claude Code의 활동. Claude Code 훅을 추가하면 시작·종료를 정확히 감지",
+        .signalChatGPT: "앱에서 실행하는 Codex의 활동",
         .signalAntigravity: "사용량으로 추정",
         .signalTerminal: "프로세스 활동",
         .statusWorking: "작업 중",
@@ -356,7 +359,9 @@ public enum L10n {
         .noticeHotTitle: "Mac이 뜨거워요",
         .noticeHotBody: "식을 때까지 덮개 모드를 껐어요. 덮개가 닫혀 있으면 Mac이 잠들 수 있어요.",
         .noticeTimerTitle: "타이머 종료",
-        .noticeTimerBody: "Wakey가 꺼져서 Mac이 평소처럼 잠들어요. 메뉴바에서 다시 켤 수 있어요."
+        .noticeTimerBody: "Wakey가 꺼져서 Mac이 평소처럼 잠들어요. 메뉴바에서 다시 켤 수 있어요.",
+        .reasonClamshellWithoutLidMode: "클램쉘을 감지했지만 덮개 모드가 꺼져 있어요. 모니터를 끄면 Mac이 잠들어요.",
+        .reasonLidAwayWithoutLidMode: "덮개 모드가 꺼져 있어서 덮개를 닫으면 Mac이 잠들어요."
     ]
 
     static let japanese: [L10nKey: String] = [
@@ -454,8 +459,8 @@ public enum L10n {
         .appChatGPT: "ChatGPT(Codex)",
         .appAntigravity: "Antigravity",
         .appTerminal: "ターミナルのエージェント(claude、codex)",
-        .signalClaude: "アプリの信号。Claude Codeのフックを追加すると開始・終了を正確に検出",
-        .signalChatGPT: "アプリの信号",
+        .signalClaude: "アプリで動くClaude Codeの動作。Claude Codeのフックを追加すると開始・終了を正確に検出",
+        .signalChatGPT: "アプリで動くCodexの動作",
         .signalAntigravity: "使用状況から推定",
         .signalTerminal: "プロセスの動作",
         .statusWorking: "作業中",
@@ -494,6 +499,8 @@ public enum L10n {
         .noticeHotTitle: "Macが熱くなっています",
         .noticeHotBody: "冷えるまで蓋モードをオフにしました。蓋が閉じているとMacがスリープすることがあります。",
         .noticeTimerTitle: "タイマーが終了しました",
-        .noticeTimerBody: "Wakeyがオフになり、Macは通常どおりスリープします。メニューバーから再びオンにできます。"
+        .noticeTimerBody: "Wakeyがオフになり、Macは通常どおりスリープします。メニューバーから再びオンにできます。",
+        .reasonClamshellWithoutLidMode: "クラムシェルを検出しましたが、蓋モードはオフです。モニターを消すとMacはスリープします。",
+        .reasonLidAwayWithoutLidMode: "蓋モードがオフのため、蓋を閉じるとMacはスリープします。"
     ]
 }

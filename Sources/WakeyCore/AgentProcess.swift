@@ -1,12 +1,25 @@
 import Foundation
 
 /// Recognizes AI agent processes from their executable path (and, for Node-based
-/// installs, their arguments). Apps that hold their own sleep assertion, such as
-/// the Claude and ChatGPT apps, are detected separately.
+/// installs, their arguments). Wakey decides whether an agent is working from the
+/// CPU its process tree uses, not from the apps' own sleep assertions: the Claude
+/// and ChatGPT apps can hold those for days while their agents sit idle.
 public enum AgentProcess {
     public enum Kind: Equatable, Sendable {
         case antigravity
+        /// `claude` or `codex` started from a terminal.
         case terminal
+        /// Claude Code sessions run by the Claude app.
+        case claudeApp
+        /// Codex run by the ChatGPT (Codex) app.
+        case codexApp
+
+        /// Average CPU use of one core, in percent over `ActivityTracker`'s window,
+        /// from which the agent counts as working. Idle Claude Code and Codex
+        /// processes measured 0–0.9%; working ones 1.5% and up.
+        public var workingThreshold: Double {
+            self == .antigravity ? 3 : 1
+        }
     }
 
     /// Node-based installs run as `node …/<package>/cli.js`; these package names identify them.
@@ -23,7 +36,10 @@ public enum AgentProcess {
         if path.contains("/Antigravity.app/") && name.hasPrefix("language_server") {
             return .antigravity
         }
-        // Agents bundled inside apps (Claude desktop, ChatGPT) are covered by the apps' own signals.
+        // The Claude app keeps its Claude Code builds in ~/Library/Application Support/Claude/claude-code/.
+        if path.contains("/Application Support/Claude/claude-code/") && name == "claude" { return .claudeApp }
+        // ChatGPT.app/Contents/Resources/codex-cli/…/codex
+        if path.contains(".app/Contents/Resources/codex-cli/") && name == "codex" { return .codexApp }
         guard !path.contains(".app/") else { return nil }
         if name == "claude" || name == "codex" { return .terminal }
         // Homebrew's Codex binary is named after the platform, e.g. codex-aarch64-apple-darwin.

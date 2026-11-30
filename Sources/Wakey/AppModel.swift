@@ -189,14 +189,14 @@ final class AppModel: ObservableObject {
         if let activity { ProcessInfo.processInfo.endActivity(activity) }
     }
 
-    /// Two AI samples a second apart, for the command-line status report and snapshots.
+    /// AI samples over five seconds, for the command-line status report and snapshots.
     func sampleNow() {
         system = SystemProbe.read()
         lid.refreshStatus()
         hooksInstalled = ClaudeHookInstaller.isInstalled()
         launchAtLogin = LoginItem.isEnabled
         sampleAI()
-        Thread.sleep(forTimeInterval: 1)
+        Thread.sleep(forTimeInterval: 5)
         sampleAI()
         refresh()
     }
@@ -436,7 +436,9 @@ final class AppModel: ObservableObject {
         case .batteryFloor: return t(.reasonBatteryFloor)
         case .remoteStandby: return standbyScope == .whileConnected ? t(.reasonRemoteSession) : t(.reasonRemoteStandby)
         case .clamshell: return t(.reasonClamshell)
+        case .clamshellWithoutLidMode: return t(.reasonClamshellWithoutLidMode)
         case .lidAway: return t(.reasonLidAway)
+        case .lidAwayWithoutLidMode: return t(.reasonLidAwayWithoutLidMode)
         case .normal: return t(.reasonNormal)
         }
     }
@@ -552,6 +554,7 @@ final class AppModel: ObservableObject {
             "AI running: \(AIApp.allCases.filter { ai.running.contains($0) }.map(\.rawValue))",
             "AI working: \(AIApp.allCases.filter { ai.working.contains($0) }.map(\.rawValue))",
             "AI holding sleep: \(AIApp.allCases.filter { ai.holdingSleep.contains($0) }.map(\.rawValue))",
+            "agent activity: \(AIApp.allCases.compactMap { app in ai.activity[app].map { "\(app.rawValue) \(String(format: "%.1f", $0))%" } })",
             "remote sessions: \(RemoteKind.allCases.filter { RemoteProbe.read().contains($0) }.map(\.rawValue))",
             "standby: \(remoteStandby ? "\(standbyScope.rawValue), holding=\(standbyActive)" : "off")",
             "decision: idle=\(decision.holdIdle) display=\(decision.holdDisplay) lid=\(decision.lidMode) needsHelper=\(decision.lidNeedsHelper) reason=\(decision.reason.rawValue)",

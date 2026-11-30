@@ -84,8 +84,8 @@ Mac を使わずにいると、次の段階を順番に進みます。**AI が�
 
 | アプリ | Wakey が作業中だと判断する方法 |
 |---|---|
-| Claude Code(Claude アプリ、ターミナル) | アプリ自身の信号。Claude Code の信号を追加すると開始・終了まで正確に |
-| ChatGPT(Codex) | アプリ自身の信号 |
+| Claude Code(Claude アプリ、ターミナル) | Claude Code と、それが実行したコマンドの動作量。Claude Code の信号を追加すると開始・終了まで正確に |
+| ChatGPT(Codex) | アプリ内の Codex と、それが実行したコマンドの動作量 |
 | Antigravity | 使用状況から推定 |
 | ターミナルのエージェント(`claude`、`codex`) | プロセスの動作 |
 | クラウドの作業(Claude チャット、ChatGPT、Codex クラウド、Claude Code on the web) | 何もしなくて大丈夫。Mac ではなくサーバーで動いています |

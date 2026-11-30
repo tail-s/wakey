@@ -84,8 +84,8 @@ Mac을 쓰지 않으면 아래 단계를 차례로 거쳐요. **AI가 멈추는 
 
 | 앱 | Wakey가 작업 중인지 아는 방법 |
 |---|---|
-| Claude Code (Claude 앱, 터미널) | 앱이 보내는 신호. Claude Code 신호를 추가하면 시작·종료까지 정확히 |
-| ChatGPT (Codex) | 앱이 보내는 신호 |
+| Claude Code (Claude 앱, 터미널) | Claude Code와 그것이 실행한 명령의 활동량. Claude Code 신호를 추가하면 시작·종료까지 정확히 |
+| ChatGPT (Codex) | 앱 안의 Codex와 그것이 실행한 명령의 활동량 |
 | Antigravity | 사용량으로 추정 |
 | 터미널 에이전트 (`claude`, `codex`) | 프로세스 활동 |
 | 클라우드 작업 (Claude 채팅, ChatGPT, Codex 클라우드, Claude Code 웹) | 할 일이 없어요. Mac이 아니라 서버에서 돌아가요 |

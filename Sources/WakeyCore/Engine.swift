@@ -37,7 +37,11 @@ public enum Reason: String, Equatable, Sendable {
     case batteryFloor
     case remoteStandby
     case clamshell
+    /// Clamshell, but lid mode couldn't turn on (no helper, or the Mac is hot).
+    case clamshellWithoutLidMode
     case lidAway
+    /// "Keep going with the lid closed", but lid mode couldn't turn on.
+    case lidAwayWithoutLidMode
     case normal
 }
 
@@ -106,9 +110,10 @@ public enum Engine {
         } else if !input.aiWorking {
             decision.reason = .remoteStandby
         } else if clamshell && input.clamshellAuto {
-            decision.reason = .clamshell
+            // Only say lid mode is on when it really is.
+            decision.reason = decision.lidMode ? .clamshell : .clamshellWithoutLidMode
         } else if input.lidAway {
-            decision.reason = .lidAway
+            decision.reason = decision.lidMode ? .lidAway : .lidAwayWithoutLidMode
         } else {
             decision.reason = .normal
         }

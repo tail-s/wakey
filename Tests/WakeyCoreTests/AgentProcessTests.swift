@@ -21,9 +21,14 @@ import Testing
         #expect(AgentProcess.classify(path: node, arguments: ["node", "server.js"]) == nil)
     }
 
-    @Test func leavesAppAgentsToTheirApps() {
-        let bundled = "/Users/me/Library/Application Support/Claude/claude-code/2.1.330/abc/claude.app/Contents/MacOS/claude"
-        #expect(AgentProcess.classify(path: bundled) == nil)
+    @Test func recognizesAgentsRunByApps() {
+        let claude = "/Users/me/Library/Application Support/Claude/claude-code/2.1.330/abc/claude.app/Contents/MacOS/claude"
+        #expect(AgentProcess.classify(path: claude) == .claudeApp)
+        let codex = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"
+        #expect(AgentProcess.classify(path: codex) == .codexApp)
+        // Other parts of the apps aren't agents.
+        #expect(AgentProcess.classify(path: "/Applications/Claude.app/Contents/MacOS/Claude") == nil)
+        #expect(AgentProcess.classify(path: "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex-code-mode-host") == nil)
         #expect(!AgentProcess.needsArguments(path: "/Applications/Cursor.app/Contents/Resources/node"))
     }
 

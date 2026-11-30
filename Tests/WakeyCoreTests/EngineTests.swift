@@ -106,6 +106,29 @@ import Testing
         #expect(!decision.lidMode)
         #expect(decision.lidNeedsHelper)
         #expect(decision.holdIdle)
+        #expect(decision.reason == .lidAwayWithoutLidMode)
+    }
+
+    /// The menu must not say lid mode is on when it isn't: turning off the monitor would sleep the Mac.
+    @Test func clamshellWithoutHelperSaysLidModeIsOff() {
+        let decision = Engine.decide(input {
+            $0.aiWorking = true
+            $0.lidClosed = true
+            $0.externalDisplay = true
+            $0.helperReady = false
+        })
+        #expect(!decision.lidMode)
+        #expect(decision.lidNeedsHelper)
+        #expect(decision.reason == .clamshellWithoutLidMode)
+
+        let hot = Engine.decide(input {
+            $0.aiWorking = true
+            $0.lidClosed = true
+            $0.externalDisplay = true
+            $0.thermalHot = true
+        })
+        #expect(!hot.lidMode)
+        #expect(hot.reason == .clamshellWithoutLidMode)
     }
 
     @Test func heatTurnsLidModeOff() {

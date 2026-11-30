@@ -16,6 +16,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Claude Code started from the terminal is now detected when it was installed with Claude Code's own installer or with npm, and Codex when it was installed with Homebrew.
 - With Claude Code signals added, a Claude Code session that quits or crashes without finishing no longer keeps the Mac awake for hours. Wakey updates its hook script by itself; you don't need to add the signals again.
+- In clamshell mode without the lid mode helper (or while the Mac is hot), the menu said lid mode was on. It now says lid mode is off and that turning off the monitor will sleep the Mac.
+- The Claude and ChatGPT apps no longer count as working just because they block sleep themselves, which they can keep doing for days while idle. Wakey now looks at how busy Claude Code and Codex in those apps are, including the commands they run, averaged over a minute. Terminal agents are measured the same way, so waiting on the model no longer looks idle.
 
 ### For developers
 
