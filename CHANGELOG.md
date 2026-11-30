@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-30
+
+Better feedback and more accurate detection.
+
 ### Added
 
 - **Choose how long to stay awake between tasks:** always, only while someone is connected over SSH or Screen Sharing, or up to 1 or 3 hours after the last AI task. The menu shows who is connected.

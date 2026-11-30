@@ -29,7 +29,7 @@
 
 ## What's new
 
-**0.1.0** — the first release. See the [full changelog](CHANGELOG.md).
+**0.2.0** — notifications when Wakey lets the Mac sleep, the timer's time left in the menu bar, staying awake only while you're connected remotely, Homebrew install, and more accurate AI detection. See the [full changelog](CHANGELOG.md).
 
 ## Install
 
