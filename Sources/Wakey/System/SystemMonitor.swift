@@ -5,32 +5,50 @@ import IOKit.ps
 
 /// What Wakey knows about the Mac's lid, displays, power and temperature.
 struct SystemState: Equatable {
+    /// The Mac has a lid (a laptop). True until the system says otherwise, so lid controls never
+    /// vanish from a laptop because a read failed.
+    var hasLid = true
     var lidClosed = false
     var externalDisplay = false
     var hasBattery = false
     var onBattery = false
     var batteryPercent: Int?
     var thermalHot = false
+    /// Sleep is disabled system-wide (`pmset disablesleep 1`, lid mode), whoever turned it on.
+    var sleepDisabled = false
 }
 
 enum SystemProbe {
     static func read() -> SystemState {
         var state = SystemState()
-        state.lidClosed = lidClosed()
+        readRootDomain(into: &state)
         state.externalDisplay = hasExternalDisplay()
         readPower(into: &state)
         state.thermalHot = ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
         return state
     }
 
-    /// `AppleClamshellState` on IOPMrootDomain. Desktops without a lid report false.
-    static func lidClosed() -> Bool {
+    /// When the Mac last woke from sleep (`kern.waketime`), or nil if it hasn't slept since it started.
+    static func lastWake() -> Date? {
+        var time = timeval()
+        var size = MemoryLayout<timeval>.size
+        guard sysctlbyname("kern.waketime", &time, &size, nil, 0) == 0, time.tv_sec > 0 else { return nil }
+        return Date(timeIntervalSince1970: TimeInterval(time.tv_sec) + TimeInterval(time.tv_usec) / 1_000_000)
+    }
+
+    /// Boolean properties of IOPMrootDomain, readable without privileges and without launching `pmset`.
+    private static func readRootDomain(into state: inout SystemState) {
         let rootDomain = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
-        guard rootDomain != 0 else { return false }
+        guard rootDomain != 0 else { return }
         defer { IOObjectRelease(rootDomain) }
-        let value = IORegistryEntryCreateCFProperty(rootDomain, "AppleClamshellState" as CFString, kCFAllocatorDefault, 0)?
-            .takeRetainedValue()
-        return (value as? Bool) ?? false
+        func property(_ key: String) -> CFTypeRef? {
+            IORegistryEntryCreateCFProperty(rootDomain, key as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue()
+        }
+        // Macs without a lid have no clamshell state at all (IOPM.h).
+        let clamshell = property("AppleClamshellState")
+        state.hasLid = clamshell != nil
+        state.lidClosed = (clamshell as? Bool) ?? false
+        state.sleepDisabled = (property("SleepDisabled") as? Bool) ?? false
     }
 
     /// Any online display that isn't the built-in panel, including sleeping ones.

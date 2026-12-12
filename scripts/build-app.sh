@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds build/Wakey.app from the Swift package and signs it.
-# Usage: scripts/build-app.sh [version]
+# Usage: scripts/build-app.sh [version]   (default: the latest tag plus "-dev", e.g. 0.2.0-dev)
 #   UNIVERSAL=1      build arm64 + x86_64
 #   CONFIG=debug     debug build (default: release)
 #   SIGN_IDENTITY=…  "Developer ID Application: Name (TEAMID)", or "-" for ad hoc.
@@ -12,7 +12,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-VERSION="${1:-0.1.0}"
+LATEST_TAG="$(git describe --tags --abbrev=0 2>/dev/null || echo v0.0.0)"
+VERSION="${1:-${LATEST_TAG#v}-dev}"
 BUILD="$(git rev-list --count HEAD 2>/dev/null || echo 1)"
 CONFIG="${CONFIG:-release}"
 ARCHS=(--arch arm64)
@@ -29,7 +30,6 @@ cp "$BIN/Wakey" "$APP/Contents/MacOS/Wakey"
 cp "$BIN/WakeyHelper" "$APP/Contents/MacOS/WakeyHelper"
 sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD/" Support/Info.plist > "$APP/Contents/Info.plist"
 cp Support/app.wakey.Wakey.helper.plist "$APP/Contents/Library/LaunchDaemons/"
-cp README.md README.ko.md README.ja.md CHANGELOG.md "$APP/Contents/Resources/"
 cp assets/icon-rounded.png "$APP/Contents/Resources/WakeyIcon.png"
 
 # assets/AppIcon.png and icon-rounded.png come from scripts/make-icon.swift.

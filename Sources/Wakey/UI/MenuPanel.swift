@@ -30,6 +30,8 @@ struct MenuPanel: View {
         .frame(width: 340)
         .tint(Brand.accent)
         .environment(\.locale, Locale(identifier: model.language.rawValue))
+        // A switch under Advanced that is on doesn't hide behind a closed header.
+        .onAppear { if model.manualSwitchCount > 0 { showAdvanced = true } }
     }
 
     private func t(_ key: L10nKey) -> String { model.t(key) }
@@ -37,20 +39,22 @@ struct MenuPanel: View {
     // MARK: Hero: the one switch
 
     private var hero: some View {
-        let on = model.autoEnabled
+        let on = model.autoEffective
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
                 AppIconView(size: 36)
                 VStack(alignment: .leading, spacing: 2) {
+                    // The switch says the same words to VoiceOver.
                     Text(t(.title))
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.system(size: 13, weight: .semibold))
                         .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityHidden(true)
                     Text(model.heroLine)
                         .font(.system(size: 11.5))
                         .opacity(0.9)
                 }
                 Spacer(minLength: 8)
-                Toggle(t(.title), isOn: $model.autoEnabled)
+                Toggle(t(.title), isOn: Binding(get: { model.autoEffective }, set: { model.setAuto($0) }))
                     .labelsHidden()
                     .toggleStyle(.switch)
                     .tint(on ? Brand.lavender : Brand.accent)
@@ -61,10 +65,22 @@ struct MenuPanel: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text("\(t(.activeNow)) \(model.holdText)")
                     .font(.system(size: 12, weight: .semibold))
-                Text(model.reasonText)
-                    .font(.system(size: 11.5))
-                    .opacity(0.9)
-                    .fixedSize(horizontal: false, vertical: true)
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    if model.reasonWarns {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                            .accessibilityHidden(true)
+                    }
+                    Text(model.reasonText)
+                        .opacity(0.9)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.system(size: 11.5))
+                if model.canOfferKeepOnBattery {
+                    Button(t(.keepOnBatteryAction)) { model.keepOnBattery = true }
+                        .buttonStyle(HeroButtonStyle(onNavy: on))
+                        .padding(.top, 5)
+                }
             }
         }
         .padding(14)
@@ -77,45 +93,61 @@ struct MenuPanel: View {
 
     // MARK: Lid
 
-    private var lidCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(t(.lidSection))
-                    .font(.system(size: 13, weight: .semibold))
-                Spacer()
-                Text(model.situationText)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 2)
-                    .overlay(Capsule().stroke(Color.secondary.opacity(0.4)))
+    @ViewBuilder private var lidCard: some View {
+        if model.system.hasLid {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text(t(.lidSection))
+                        .font(.system(size: 13, weight: .semibold))
+                    Spacer()
+                    Text(model.situationText)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 2)
+                        .overlay(PillOutline().stroke(Color.secondary.opacity(0.4), lineWidth: 1))
+                }
+                SwitchRow(title: t(.lidAwayTitle), subtitle: t(.lidAwaySubtitle), isOn: $model.lidAway)
+                lidIssueRow
             }
-            SwitchRow(title: t(.lidAwayTitle), subtitle: t(.lidAwaySubtitle), isOn: $model.lidAway)
-            if let note = model.lidNote {
-                Label(note, systemImage: "exclamationmark.triangle")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.orange)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            .padding(12)
+            .background(cardBackground)
+        } else {
+            // Without a lid only sleep left disabled can be an issue, and that still needs saying.
+            lidIssueRow
         }
-        .padding(12)
-        .background(cardBackground)
+    }
+
+    @ViewBuilder private var lidIssueRow: some View {
+        if let issue = model.lidIssue {
+            WarningRow(text: model.lidIssueText(issue), action: lidIssueAction(issue))
+        }
+    }
+
+    private func lidIssueAction(_ issue: LidIssue) -> WarningRow.Action? {
+        switch issue {
+        case .needsInstall: return WarningRow.Action(title: t(.helperInstall)) { model.installHelper() }
+        case .needsApproval: return WarningRow.Action(title: t(.helperOpenLoginItems)) { model.lid.openLoginItems() }
+        case .unavailable, .failed, .tooHot, .onBattery, .sleepStuck, .offFailed: return nil
+        }
     }
 
     // MARK: Timer and step away
 
     private var timerSection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("\(t(.timer)) · \(model.timerText)")
+            Text(model.timerHeader)
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.secondary)
             HStack(spacing: 6) {
                 ForEach(TimerChoice.allCases) { choice in
-                    Button(t(choice.labelKey)) { model.timer = choice }
+                    Button(t(choice.labelKey)) { model.setTimer(choice) }
                         .buttonStyle(ChipButtonStyle(selected: model.timer == choice))
                         .accessibilityAddTraits(model.timer == choice ? .isSelected : [])
                 }
             }
+            .disabled(!model.canSetTimer)
+            .opacity(model.canSetTimer ? 1 : 0.5)
         }
         .padding(.horizontal, 4)
     }
@@ -136,21 +168,31 @@ struct MenuPanel: View {
 
     private var statusSection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            StatusLine(symbol: model.system.onBattery ? "battery.75" : "powerplug", text: model.powerText)
-            StatusLine(symbol: "display", text: model.lidText)
-            StatusLine(symbol: "sparkles", text: model.detectedText)
+            if model.system.hasBattery {
+                StatusLine(symbol: model.system.onBattery ? "battery.75" : "powerplug", text: model.powerText)
+            }
+            // While Wakey is on, the hero already names who is working.
+            if !model.autoEffective {
+                StatusLine(symbol: "sparkles", text: model.detectedText)
+            }
             StatusLine(symbol: "moon.zzz", text: model.blockingText)
-            if model.remoteStandby && model.standbyScope == .whileConnected {
+            // Only while the sessions are looked for, so it never shows a value that isn't measured.
+            if model.watchesRemoteSessions {
                 StatusLine(symbol: "network", text: model.remoteText)
             }
         }
-        .padding(.horizontal, 6)
+        // 2 pt further out than the checkboxes: the icons are wider than a checkbox, and the text
+        // still starts where the checkbox labels do (37 pt from the panel's edge).
+        .padding(.leading, 4)
+        .padding(.trailing, 6)
     }
 
     private var optionToggles: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Toggle(model.f(.keepOnBatteryFormat, model.batteryFloor), isOn: $model.keepOnBattery)
-            Toggle(t(.remoteStandby), isOn: $model.remoteStandby)
+            if model.system.hasBattery {
+                Toggle(model.f(.keepOnBatteryFormat, model.batteryFloor), isOn: $model.keepOnBattery)
+            }
+            Toggle(t(.remoteStandbySettings), isOn: $model.remoteStandby)
         }
         .toggleStyle(.checkbox)
         .font(.system(size: 12))
@@ -159,21 +201,51 @@ struct MenuPanel: View {
 
     // MARK: Advanced
 
+    /// A header button of its own: the whole row toggles, and it says how many switches are on.
     private var advancedSection: some View {
-        DisclosureGroup(isExpanded: $showAdvanced) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(t(.advancedNote))
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                SwitchRow(title: t(.manualIdle), subtitle: t(.manualIdleSubtitle), isOn: $model.manualIdle)
-                SwitchRow(title: t(.manualDisplay), subtitle: t(.manualDisplaySubtitle), isOn: $model.manualDisplay)
-                SwitchRow(title: t(.manualLid), subtitle: t(.manualLidSubtitle), isOn: $model.manualLid)
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                showAdvanced.toggle()
+            } label: {
+                // The title starts where the checkbox labels above do.
+                HStack(spacing: 6) {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(showAdvanced ? 90 : 0))
+                        .frame(width: 13)
+                        .accessibilityHidden(true)
+                    Text(t(.advanced))
+                        .font(.system(size: 13, weight: .medium))
+                    Spacer(minLength: 8)
+                    if model.manualSwitchCount > 0 {
+                        Text(model.f(.advancedOnFormat, model.manualSwitchCount))
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 1)
+                            .background(Capsule().fill(Brand.accent))
+                    }
+                }
+                .frame(minHeight: 24)
+                .contentShape(Rectangle())
             }
-            .padding(.top, 6)
-        } label: {
-            Text(t(.advanced))
-                .font(.system(size: 13, weight: .medium))
+            .buttonStyle(.plain)
+            .accessibilityValue(t(showAdvanced ? .expanded : .collapsed))
+            if showAdvanced {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(t(.advancedNote))
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    SwitchRow(title: t(.manualIdle), subtitle: t(.manualIdleSubtitle), isOn: $model.manualIdle)
+                    SwitchRow(title: t(.manualDisplay), subtitle: t(.manualDisplaySubtitle), isOn: $model.manualDisplay)
+                    if model.system.hasLid {
+                        SwitchRow(title: t(.manualLid), subtitle: t(.manualLidSubtitle), isOn: $model.manualLid)
+                    }
+                }
+                .padding(.top, 8)
+            }
         }
         .padding(.horizontal, 6)
     }
@@ -198,6 +270,7 @@ struct MenuPanel: View {
 // MARK: - Small building blocks
 
 struct SwitchRow: View {
+    @EnvironmentObject private var model: AppModel
     var title: String
     var subtitle: String?
     @Binding var isOn: Bool
@@ -215,12 +288,94 @@ struct SwitchRow: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            // The switch reads the title and the caution in one stop, without relying on hints.
+            .accessibilityHidden(true)
             Spacer(minLength: 8)
             Toggle(title, isOn: $isOn)
                 .labelsHidden()
                 .toggleStyle(.switch)
                 .controlSize(.small)
+                .accessibilityLabel(subtitle.map { title + model.t(.listSeparator) + $0 } ?? title)
         }
+    }
+}
+
+/// A warning on a light orange box: the words in the primary color (orange text on white is 2.3:1),
+/// and a small button on the right when there is something to do about it.
+struct WarningRow: View {
+    struct Action {
+        var title: String
+        var run: () -> Void
+    }
+
+    var text: String
+    var action: Action?
+
+    var body: some View {
+        Group {
+            if let action {
+                // Beside the text when both fit on one line, under it otherwise.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) {
+                        icon
+                        Text(text).fixedSize()
+                        Spacer(minLength: 8)
+                        button(action)
+                    }
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        icon
+                        VStack(alignment: .leading, spacing: 6) {
+                            message
+                            button(action)
+                        }
+                    }
+                }
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    icon
+                    message
+                }
+            }
+        }
+        .font(.system(size: 11))
+        .padding(8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.orange.opacity(0.14)))
+    }
+
+    private var icon: some View {
+        Image(systemName: "exclamationmark.triangle.fill")
+            .foregroundStyle(.orange)
+            .accessibilityHidden(true)
+    }
+
+    private var message: some View {
+        Text(text).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func button(_ action: Action) -> some View {
+        Button(action.title, action: action.run)
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+    }
+}
+
+/// A capsule outline built from arcs. SwiftUI's own Capsule draws a stray bar at each end when the
+/// panel is rendered offscreen (snapshots); strokeBorder doesn't help.
+struct PillOutline: Shape {
+    func path(in rect: CGRect) -> Path {
+        let rect = rect.insetBy(dx: 0.5, dy: 0.5)
+        let radius = min(rect.width, rect.height) / 2
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX + radius, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX - radius, y: rect.minY))
+        path.addArc(center: CGPoint(x: rect.maxX - radius, y: rect.midY), radius: radius,
+                    startAngle: .degrees(-90), endAngle: .degrees(90), clockwise: false)
+        path.addLine(to: CGPoint(x: rect.minX + radius, y: rect.maxY))
+        path.addArc(center: CGPoint(x: rect.minX + radius, y: rect.midY), radius: radius,
+                    startAngle: .degrees(90), endAngle: .degrees(270), clockwise: false)
+        path.closeSubpath()
+        return path
     }
 }
 
@@ -229,7 +384,7 @@ struct StatusLine: View {
     var text: String
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 5) {
             Image(systemName: symbol)
                 .frame(width: 16)
                 .foregroundStyle(.secondary)
@@ -258,6 +413,25 @@ struct ChipButtonStyle: ButtonStyle {
             .overlay(
                 RoundedRectangle(cornerRadius: 7, style: .continuous)
                     .stroke(selected ? Brand.accent : Color.secondary.opacity(0.35))
+            )
+            .opacity(configuration.isPressed ? 0.75 : 1)
+            .contentShape(Rectangle())
+    }
+}
+
+/// A small button on the hero card that reads on navy and on the plain card alike.
+struct HeroButtonStyle: ButtonStyle {
+    var onNavy: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 11.5, weight: .semibold))
+            .padding(.horizontal, 10)
+            .frame(minHeight: 22)
+            .foregroundStyle(onNavy ? Brand.navy : Color.white)
+            .background(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(onNavy ? Color.white : Brand.accent)
             )
             .opacity(configuration.isPressed ? 0.75 : 1)
             .contentShape(Rectangle())

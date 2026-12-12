@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Notarizes and staples build/Wakey-<version>.dmg (built with a Developer ID signature).
-# Usage: scripts/notarize.sh [version]
+# Usage: scripts/notarize.sh [version]   (default: the latest tag plus "-dev", e.g. 0.2.0-dev)
 #
 # Credentials, either:
 #   NOTARY_PROFILE=wakey    a keychain profile made once with
@@ -10,7 +10,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-VERSION="${1:-0.1.0}"
+LATEST_TAG="$(git describe --tags --abbrev=0 2>/dev/null || echo v0.0.0)"
+VERSION="${1:-${LATEST_TAG#v}-dev}"
 DMG="build/Wakey-$VERSION.dmg"
 [[ -f "$DMG" ]] || { echo "Missing $DMG — run scripts/make-dmg.sh $VERSION with a Developer ID signature first."; exit 1; }
 

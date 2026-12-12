@@ -2,12 +2,13 @@
 //
 // launchd starts it on demand (SMAppService daemon). It only does one thing:
 // run `pmset -a disablesleep 0|1`. When the app's connection goes away for any
-// reason (quit, crash, force quit) it turns lid mode off again.
+// reason (quit, crash, force quit), or launchd stops the helper, it turns lid
+// mode off again.
 import Foundation
 import Security
 import WakeyCore
 
-let helperVersionString = "1"
+let helperVersionString = "2"
 
 enum Pmset {
     @discardableResult
@@ -30,16 +31,13 @@ enum Pmset {
     }
 }
 
+/// Every app connection is a session that may want lid mode (the rules are in WakeyCore).
+let lidSessions = LidSessions<ObjectIdentifier>(setSleepDisabled: Pmset.setSleepDisabled)
+
 /// One per app connection.
 final class LidSession: NSObject, WakeyHelperProtocol {
-    private let lock = NSLock()
-    private var enabled = false
-
     func setLidMode(_ on: Bool, withReply reply: @escaping (Bool, String?) -> Void) {
-        lock.lock()
-        defer { lock.unlock() }
-        let result = Pmset.setSleepDisabled(on)
-        if result.ok { enabled = on }
+        let result = lidSessions.set(on, for: ObjectIdentifier(self))
         reply(result.ok, result.message)
     }
 
@@ -49,12 +47,7 @@ final class LidSession: NSObject, WakeyHelperProtocol {
 
     /// Called when the app disconnects.
     func connectionEnded() {
-        lock.lock()
-        defer { lock.unlock() }
-        if enabled {
-            Pmset.setSleepDisabled(false)
-            enabled = false
-        }
+        lidSessions.sessionEnded(ObjectIdentifier(self))
     }
 }
 
@@ -89,8 +82,22 @@ func ownTeamIdentifier() -> String? {
     return dictionary[kSecCodeInfoTeamIdentifier as String] as? String
 }
 
+// launchd stops the helper with SIGTERM at shutdown, when it is unregistered and when Wakey is
+// switched off in Login Items. The setting survives the process, so undo it before exiting.
+let signalSources = [SIGTERM, SIGINT].map { number -> DispatchSourceSignal in
+    signal(number, SIG_IGN)
+    let source = DispatchSource.makeSignalSource(signal: number, queue: .main)
+    source.setEventHandler {
+        lidSessions.turnOffForExit()
+        exit(0)
+    }
+    source.resume()
+    return source
+}
+
 // launchd only starts the helper when the app connects, so nobody can be
-// holding lid mode yet. Undo anything a previous run left behind.
+// holding lid mode yet. Undo anything a previous run left behind (this can't
+// tell a user's own `pmset disablesleep 1` apart, as `LidSessions` says).
 Pmset.setSleepDisabled(false)
 
 let delegate = ListenerDelegate(

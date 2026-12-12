@@ -6,18 +6,13 @@ enum LoginItem {
         SMAppService.mainApp.status == .enabled
     }
 
-    /// Returns false when macOS refused the change.
-    @discardableResult
-    static func set(_ on: Bool) -> Bool {
-        do {
-            if on {
-                try SMAppService.mainApp.register()
-            } else {
-                try SMAppService.mainApp.unregister()
-            }
-            return true
-        } catch {
-            return false
+    /// Asks macOS for the change. Whether it happened is read from `isEnabled` afterwards:
+    /// unregistering an item that is already gone throws, although the outcome is the one wanted.
+    static func set(_ on: Bool) {
+        if on {
+            try? SMAppService.mainApp.register()
+        } else {
+            try? SMAppService.mainApp.unregister()
         }
     }
 }

@@ -23,6 +23,15 @@ public enum StandbyScope: String, CaseIterable, Identifiable, Sendable {
 }
 
 public enum Standby {
+    /// Whether incoming remote sessions can change what Wakey does, so they are worth looking for:
+    /// standby waits for one, and auto is on. On battery they still count: a session that the battery
+    /// pause leaves without a hold is what the menu's reason and the "paused on battery" notice speak of.
+    /// Keeping the last value through the pause instead would leave the menu saying a session is
+    /// connected long after it ended, and miss one that starts. A probe costs a few milliseconds.
+    public static func watchesRemoteSessions(standbyOn: Bool, scope: StandbyScope, autoEnabled: Bool) -> Bool {
+        standbyOn && scope == .whileConnected && autoEnabled
+    }
+
     /// Whether "Stay awake between tasks" should hold right now.
     /// - Parameter lastActivity: the later of the last AI work and turning standby on.
     public static func isActive(scope: StandbyScope, remoteConnected: Bool, lastActivity: Date?, now: Date) -> Bool {

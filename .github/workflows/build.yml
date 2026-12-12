@@ -5,8 +5,9 @@ on:
     branches: [main]
     tags: ["v*"]
   pull_request:
-  # Release an existing tag again, for example when its run never got a runner.
-  # Builds the tagged commit with this (main) version of the workflow.
+  # Release an existing tag again, for example when its run never got a runner or stopped after
+  # publishing. Builds the tagged commit with this (main) version of the workflow, and reuses a DMG
+  # the release already has instead of building a new one.
   workflow_dispatch:
     inputs:
       tag:
@@ -25,8 +26,8 @@ jobs:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       # The tag being released: a pushed tag, or the tag given to a manual run. Empty otherwise.
       RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || (github.ref_type == 'tag' && github.ref_name || '') }}
-      # Release signing; all optional. Without them the build is ad hoc signed and not
-      # notarized, and lid mode won't work in it.
+      # Release signing. Branch and pull request builds work without them: they are ad hoc signed
+      # and not notarized, and lid mode won't work in them. A release stops without them.
       MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
       MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
       NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
@@ -61,18 +62,66 @@ jobs:
           IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN" | grep -o '"Developer ID Application: [^"]*"' | head -1 | tr -d '"')"
           echo "SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
 
-      - name: Build app and DMG
+      # An ad hoc build must never be published: Gatekeeper blocks it and lid mode can't work in it.
+      # The certificate import leaves SIGN_IDENTITY empty when the secret is missing, expired or revoked.
+      - name: Require signing and notarization for a release
+        if: env.RELEASE_TAG != ''
+        run: |
+          if [[ -z "${SIGN_IDENTITY:-}" ]]; then
+            echo "::error::No valid Developer ID Application identity. Check MACOS_CERT_P12 and MACOS_CERT_PASSWORD (missing, expired or revoked)."
+            exit 1
+          fi
+          if [[ -z "$NOTARY_KEY_P8" || -z "$NOTARY_KEY_ID" || -z "$NOTARY_ISSUER_ID" ]]; then
+            echo "::error::No notarization key. Set NOTARY_KEY_P8, NOTARY_KEY_ID and NOTARY_ISSUER_ID."
+            exit 1
+          fi
+
+      - name: Set version
         run: |
           VERSION="${RELEASE_TAG#v}"
           [[ -n "$RELEASE_TAG" ]] || VERSION="0.0.0-dev"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      # Running a release again must not change what is already published: a DMG that is out keeps
+      # its bytes, and the cask is updated and checked from it instead of from a new build.
+      - name: Look for a published DMG
+        if: env.RELEASE_TAG != ''
+        run: |
+          DMG="Wakey-$VERSION.dmg"
+          # Any error counts as "no release yet": creating it then fails if it does exist.
+          if RELEASE="$(gh release view "$RELEASE_TAG" --json assets,isDraft 2>/dev/null)"; then
+            echo "RELEASE_EXISTS=true" >> "$GITHUB_ENV"
+            # A draft (left by a run that stopped while uploading, or made by hand) isn't public yet.
+            if [[ "$(jq -r .isDraft <<< "$RELEASE")" == "true" ]]; then
+              echo "RELEASE_DRAFT=true" >> "$GITHUB_ENV"
+            fi
+            ASSETS="$(jq -r '.assets[].name' <<< "$RELEASE")"
+            if grep -qxF "$DMG" <<< "$ASSETS"; then
+              mkdir -p build
+              gh release download "$RELEASE_TAG" --pattern "$DMG" --dir build --clobber
+              # The cask must never point at a DMG that Gatekeeper blocks (the check notarize.sh ends with).
+              if ! spctl --assess --type open --context context:primary-signature -v "build/$DMG"; then
+                echo "::error::The published $DMG isn't notarized. Delete it from the release, then run the release again."
+                exit 1
+              fi
+              echo "PUBLISHED_DMG=true" >> "$GITHUB_ENV"
+              echo "$RELEASE_TAG already has $DMG; using it instead of building a new one."
+            fi
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build app and DMG
+        if: env.PUBLISHED_DMG != 'true'
+        run: |
           # No certificate: sign ad hoc instead of looking for one in the runner's keychain.
           export SIGN_IDENTITY="${SIGN_IDENTITY:--}"
           UNIVERSAL=1 scripts/build-app.sh "$VERSION"
           scripts/make-dmg.sh "$VERSION"
 
       - name: Notarize
-        if: env.RELEASE_TAG != '' && env.SIGN_IDENTITY != '' && env.NOTARY_KEY_P8 != ''
+        # A release has the identity and the key: the check above stops it otherwise.
+        if: env.RELEASE_TAG != '' && env.PUBLISHED_DMG != 'true'
         run: |
           echo "$NOTARY_KEY_P8" | base64 --decode > "$RUNNER_TEMP/AuthKey.p8"
           NOTARY_KEY_PATH="$RUNNER_TEMP/AuthKey.p8" scripts/notarize.sh "$VERSION"
@@ -83,8 +132,18 @@ jobs:
           path: build/*.dmg
 
       - name: Publish release
-        if: env.RELEASE_TAG != ''
+        if: env.RELEASE_TAG != '' && (env.PUBLISHED_DMG != 'true' || env.RELEASE_DRAFT == 'true')
         run: |
+          if [[ "${RELEASE_EXISTS:-}" == "true" ]]; then
+            # An earlier run made the release but stopped before its DMG was uploaded or it was published.
+            if [[ "${PUBLISHED_DMG:-}" != "true" ]]; then
+              gh release upload "$RELEASE_TAG" build/*.dmg
+            fi
+            if [[ "${RELEASE_DRAFT:-}" == "true" ]]; then
+              gh release edit "$RELEASE_TAG" --draft=false
+            fi
+            exit 0
+          fi
           # Release notes = this version's section of CHANGELOG.md (falls back to generated notes)
           awk -v v="$VERSION" '/^## / { p = index($0, "[" v "]") > 0; next } /^\[[0-9]/ { p = 0 } p' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
           if [[ -s "$RUNNER_TEMP/notes.md" ]]; then
@@ -98,8 +157,12 @@ jobs:
       - name: Update Homebrew cask
         if: env.RELEASE_TAG != ''
         run: |
+          set -o pipefail
           # Edits main's Casks/wakey.rb through the API, since this run may have checked out a tag.
           FILE=Casks/wakey.rb
+          DMG="build/Wakey-$VERSION.dmg"
+          # Without the DMG the checksum would be empty, and the cask would break.
+          [[ -s "$DMG" ]] || { echo "::error::Missing $DMG."; exit 1; }
           CURRENT="$(gh api "repos/$GITHUB_REPOSITORY/contents/$FILE?ref=main")"
           echo "$CURRENT" | jq -r .content | tr -d '\n' | base64 -D > "$RUNNER_TEMP/old.rb"
           OLD_VERSION="$(sed -nE 's/^  version "(.*)"/\1/p' "$RUNNER_TEMP/old.rb")"
@@ -108,7 +171,7 @@ jobs:
             echo "Cask is at $OLD_VERSION, newer than $VERSION; leaving it."
             exit 0
           fi
-          SHA256="$(shasum -a 256 "build/Wakey-$VERSION.dmg" | cut -d ' ' -f 1)"
+          SHA256="$(shasum -a 256 "$DMG" | cut -d ' ' -f 1)"
           sed -E "s/^  version \".*\"/  version \"$VERSION\"/; s/^  sha256 \".*\"/  sha256 \"$SHA256\"/" \
             "$RUNNER_TEMP/old.rb" > "$RUNNER_TEMP/new.rb"
           if cmp -s "$RUNNER_TEMP/old.rb" "$RUNNER_TEMP/new.rb"; then
@@ -121,5 +184,37 @@ jobs:
             -f sha="$(echo "$CURRENT" | jq -r .sha)" \
             -f content="$(base64 -i "$RUNNER_TEMP/new.rb")" > /dev/null
           echo "Cask updated to $VERSION ($SHA256)."
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # The release is done only when `brew install` gets it: main's cask must name this version and
+      # the checksum of the DMG as published, unless main has intentionally moved on to a newer version.
+      - name: Check Homebrew cask
+        if: env.RELEASE_TAG != ''
+        run: |
+          set -o pipefail
+          # An authenticated download also reads a draft's DMG, which `brew` can't.
+          if [[ "$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)" != "false" ]]; then
+            echo "::error::The $RELEASE_TAG release isn't public (a draft, or it couldn't be read), so brew can't download its DMG."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/published"
+          gh release download "$RELEASE_TAG" --pattern "Wakey-$VERSION.dmg" --dir "$RUNNER_TEMP/published" --clobber
+          PUBLISHED_SHA="$(shasum -a 256 "$RUNNER_TEMP/published/Wakey-$VERSION.dmg" | cut -d ' ' -f 1)"
+          gh api "repos/$GITHUB_REPOSITORY/contents/Casks/wakey.rb?ref=main" | jq -r .content | tr -d '\n' | base64 -D > "$RUNNER_TEMP/cask.rb"
+          CASK_VERSION="$(sed -nE 's/^  version "(.*)"/\1/p' "$RUNNER_TEMP/cask.rb")"
+          CASK_SHA="$(sed -nE 's/^  sha256 "(.*)"/\1/p' "$RUNNER_TEMP/cask.rb")"
+          if [[ "$CASK_VERSION" == "$VERSION" ]]; then
+            if [[ "$CASK_SHA" != "$PUBLISHED_SHA" ]]; then
+              echo "::error::Casks/wakey.rb on main has sha256 $CASK_SHA, but the published Wakey-$VERSION.dmg has $PUBLISHED_SHA."
+              exit 1
+            fi
+            echo "Cask on main installs $VERSION ($PUBLISHED_SHA)."
+          elif [[ -n "$CASK_VERSION" && "$(printf '%s\n%s\n' "$CASK_VERSION" "$VERSION" | sort -V | tail -1)" == "$CASK_VERSION" ]]; then
+            echo "Cask on main is at $CASK_VERSION, newer than $VERSION; leaving it."
+          else
+            echo "::error::Casks/wakey.rb on main is at version '$CASK_VERSION', not $VERSION."
+            exit 1
+          fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

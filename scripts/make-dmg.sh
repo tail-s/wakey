@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Packages build/Wakey.app into build/Wakey-<version>.dmg (drag-to-Applications layout).
-# Usage: scripts/make-dmg.sh [version]
+# Usage: scripts/make-dmg.sh [version]   (default: the latest tag plus "-dev", e.g. 0.2.0-dev)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-VERSION="${1:-0.1.0}"
+LATEST_TAG="$(git describe --tags --abbrev=0 2>/dev/null || echo v0.0.0)"
+VERSION="${1:-${LATEST_TAG#v}-dev}"
 [[ -d build/Wakey.app ]] || scripts/build-app.sh "$VERSION"
 
 STAGE="$(mktemp -d)"

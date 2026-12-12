@@ -51,35 +51,19 @@ enum DisplayControl {
         run(["displaysleepnow"])
     }
 
-    /// `pmset sleepnow`: used after lid mode ends with the lid closed and no display.
+    /// `pmset sleepnow`: used after lid mode ends with the lid closed and no display (see `SleepAfterLidMode`).
     static func sleepNow() {
         run(["sleepnow"])
     }
 
-    /// Reads `SleepDisabled` from `pmset -g` (lid mode currently on or off).
-    static func sleepDisabled() -> Bool {
-        let output = run(["-g"], capture: true) ?? ""
-        return output.split(separator: "\n").contains { line in
-            let parts = line.split(whereSeparator: \.isWhitespace)
-            return parts.first == "SleepDisabled" && parts.last == "1"
-        }
-    }
-
-    @discardableResult
-    private static func run(_ arguments: [String], capture: Bool = false) -> String? {
+    /// Starts `pmset` and returns at once: nothing reads its output, so the main thread doesn't wait for it.
+    /// Foundation reaps the process when it exits.
+    private static func run(_ arguments: [String]) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/pmset")
         process.arguments = arguments
-        let pipe = Pipe()
-        process.standardOutput = capture ? pipe : FileHandle.nullDevice
+        process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
-        do {
-            try process.run()
-        } catch {
-            return nil
-        }
-        let data = capture ? pipe.fileHandleForReading.readDataToEndOfFile() : Data()
-        process.waitUntilExit()
-        return capture ? String(data: data, encoding: .utf8) : nil
+        try? process.run()
     }
 }

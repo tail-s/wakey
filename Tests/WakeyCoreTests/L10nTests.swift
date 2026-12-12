@@ -25,9 +25,23 @@ import Testing
         }
     }
 
+    @Test func firstLaunchFollowsTheMacsLanguage() {
+        #expect(AppLanguage.preferred(from: ["ko-KR", "en-US"]) == .korean)
+        #expect(AppLanguage.preferred(from: ["ja-JP"]) == .japanese)
+        #expect(AppLanguage.preferred(from: ["ja"]) == .japanese)
+        #expect(AppLanguage.preferred(from: ["en-GB", "ko-KR"]) == .english)
+        // The first language Wakey speaks, even when it isn't the first one listed.
+        #expect(AppLanguage.preferred(from: ["fr-FR", "ja-JP", "en-US"]) == .japanese)
+        #expect(AppLanguage.preferred(from: ["zh-Hans-CN"]) == .english)
+        #expect(AppLanguage.preferred(from: ["fr-FR"]) == .english)
+        #expect(AppLanguage.preferred(from: []) == .english)
+    }
+
     @Test func formatsNumbersAndNames() {
         #expect(L10n.format(.keepOnBatteryFormat, .english, 20) == "Keep on battery (down to 20%)")
         #expect(L10n.format(.heroWorkingFormat, .korean, "Claude") == "Claude 작업 중")
-        #expect(L10n.format(.timerMinutesLeftFormat, .japanese, 12) == "残り12分")
+        #expect(L10n.format(.timerLeftFormat, .japanese, "1時間59分") == "残り1時間59分")
+        #expect(L10n.format(.timerHeaderFormat, .japanese, "自動でオフ", "残り1時間59分") == "自動でオフ・残り1時間59分")
+        #expect(L10n.format(.heroGraceFormat, .english, 3) == "No activity · holding 3 more min")
     }
 }

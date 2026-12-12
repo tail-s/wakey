@@ -24,6 +24,30 @@ import Testing
         #expect(RemoteSessions.parse(netstat: lines.joined(separator: "\n")).isEmpty)
     }
 
+    @Test func remoteSessionsAreWatchedOnlyWhenTheyCanMatter() {
+        #expect(Standby.watchesRemoteSessions(standbyOn: true, scope: .whileConnected, autoEnabled: true))
+        #expect(!Standby.watchesRemoteSessions(standbyOn: false, scope: .whileConnected, autoEnabled: true))
+        #expect(!Standby.watchesRemoteSessions(standbyOn: true, scope: .always, autoEnabled: true))
+        #expect(!Standby.watchesRemoteSessions(standbyOn: true, scope: .upTo1Hour, autoEnabled: true))
+        #expect(!Standby.watchesRemoteSessions(standbyOn: true, scope: .whileConnected, autoEnabled: false))
+    }
+
+    /// Why the battery pause doesn't stop the probe: a remote session it leaves without a hold is news.
+    @Test func aRemoteSessionPausedOnBatteryIsAnnounced() {
+        var input = EngineInput()
+        input.remoteStandby = true
+        let onPower = input
+        let holding = Engine.decide(input)
+        input.onBattery = true
+        input.batteryPercent = 80
+        let paused = Engine.decide(input)
+        #expect(paused.reason == .pausedOnBattery)
+        #expect(SleepNotice.between(holding, paused, previousInput: onPower, input: input) == .onBattery)
+        // Without the session, the same unplugging is not a pause of anything.
+        input.remoteStandby = false
+        #expect(SleepNotice.between(holding, Engine.decide(input), previousInput: onPower, input: input) == nil)
+    }
+
     @Test func standbyScopes() {
         let now = Date(timeIntervalSince1970: 100_000)
         let twoHoursAgo = now.addingTimeInterval(-2 * 3600)
