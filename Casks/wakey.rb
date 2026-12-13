@@ -1,6 +1,6 @@
 cask "wakey" do
-  version "0.1.0"
-  sha256 "200d18482234c13795ebe3418c11e83b43e1511f06f82db335cf12e30fec4d48"
+  version "0.2.0"
+  sha256 "d6d0dcb8f6af90185d9a194bb03081d26e3bbc7f723107e3f02004498bd778d9"
 
   url "https://github.com/tail-s/wakey/releases/download/v#{version}/Wakey-#{version}.dmg"
   name "Wakey"
