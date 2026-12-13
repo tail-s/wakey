@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-14
+
 Claude Code in the Claude app is detected again, and the menu says more plainly what Wakey is doing.
 
 ### Added
@@ -59,10 +61,10 @@ Claude Code in the Claude app is detected again, and the menu says more plainly 
 - The hooks Wakey adds name their script as `$HOME/Library/Application Support/Wakey/wakey-claude-hook.sh`, so a settings file synced between Macs works on each.
 - Lid mode helper version 2 keeps lid mode while any app connection wants it, and turns sleep back on when launchd stops it (SIGTERM).
 - A tag build stops right after the certificate import when there is no valid Developer ID identity or no notarization key, instead of publishing an ad hoc build. Running a release again reuses the notarized DMG it already published instead of building over it, publishes a release left as a draft, and a last step checks that the release is public and the Homebrew cask on `main` matches it.
-- `scripts/build-app.sh`, `make-dmg.sh` and `notarize.sh` default to the latest tag plus `-dev` (for example `0.2.0-dev`) instead of `0.1.0`.
+- `scripts/build-app.sh`, `make-dmg.sh` and `notarize.sh` default to the latest tag plus `-dev` (for example `0.3.0-dev`) instead of `0.1.0`.
 - The app bundle no longer contains the README and changelog files.
 
-## [0.2.0] - 2026-11-30
+## [0.2.0] - 2026-12-13
 
 Better feedback and more accurate detection.
 
@@ -115,7 +117,7 @@ The first release.
 
 These versions are planned and may change.
 
-### 0.3.0 — Convenience
+### 0.4.0 — Convenience
 
 - Codex signals: exact start and finish detection through Codex's own hooks, like Claude Code signals.
 - Recognize Antigravity's terminal agent `agy` without adding it by hand.

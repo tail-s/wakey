@@ -29,7 +29,7 @@
 
 ## What's new
 
-**0.2.0** — notifications when Wakey lets the Mac sleep, the timer's time left in the menu bar, staying awake only while you're connected remotely, Homebrew install, and more accurate AI detection. See the [full changelog](CHANGELOG.md).
+**0.3.0** — Claude Code in the Claude app is detected again. Plus lid mode that stays on in clamshell mode when you turn off the monitor, a menu that says more plainly what Wakey is doing, a menu bar icon with a shape for each state, other terminal agents you can add, and a timer (**Turn off after**) that pauses Wakey only until you next wake the screen. See the [full changelog](CHANGELOG.md).
 
 ## Install
 
@@ -100,7 +100,7 @@ When you stop using your Mac, it goes through these stages. **Your AI only stops
 
 Open **Settings** from the menu (⌘,):
 
-- **General** — language, light or dark mode, open at login, stay awake between tasks and for how long, when to let go after the AI finishes, the battery level to stop at, and notifications.
+- **General** — language, light or dark mode, Launch at login, stay awake between tasks and for how long, when to let go after the AI finishes, the battery level to stop at, and notifications.
 - **Lid mode** — install the helper lid mode needs, turn lid mode on by itself in clamshell mode, and turn it off when the Mac gets hot.
 - **Detection** — choose which AI apps to watch, add other terminal agents, and add Claude Code signals for exact start and finish detection.
 - **About** — version, what's new, and help with reporting a problem.

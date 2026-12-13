@@ -75,29 +75,29 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case noticeHotTitle, noticeHotBody, noticeTimerTitle, noticeTimerBody
     case reasonClamshellWithoutLidMode, reasonLidAwayWithoutLidMode
 
-    // Added after 0.2.0: the timer's pause, holds by hand, the release wait, battery and other apps
+    // Added in 0.3.0: the timer's pause, holds by hand, the release wait, battery and other apps
     case timerHeaderFormat, heroTimerEnded, reasonTimerEnded, noticeTimerBodyAutoOff
     case heroGraceFormat, reasonGrace, heroOffManual, reasonManual, reasonAway
     case reasonIdleOnBattery, reasonOthersBlockFormat, reasonTimerEndedOthersBlockFormat
 
-    // Added after 0.2.0: other terminal agents, Claude Code signal errors
+    // Added in 0.3.0: other terminal agents, Claude Code signal errors
     case customAgents, customAgentsSubtitle, hooksInvalidSettings, hooksFailedFormat
     case hooksUnexpectedSettings, customAgentsNeedTerminal
 
-    // Added after 0.2.0: what keeps lid mode from working, helper errors
+    // Added in 0.3.0: what keeps lid mode from working, helper errors
     case lidNeedsApproval, lidUnavailable, lidFailed, lidOnBattery, lidSleepStuck, lidOffFailed
     case helperApprovalHint, helperFailedFormat
 
-    // Added after 0.2.0: the menu's battery button, the Advanced header, the menu bar icon's states
+    // Added in 0.3.0: the menu's battery button, the Advanced header, the menu bar icon's states
     case keepOnBatteryAction, advancedOnFormat, expanded, collapsed
     case iconOff, iconArmed, iconHolding, iconAttention, listSeparator
 
-    // Added after 0.2.0: the Welcome window, notification permission, login item errors, About links
+    // Added in 0.3.0: the Welcome window, notification permission, login item errors, About links
     case welcomeTitle, welcomeSubtitle, welcomeLoginCaption, welcomeLidCaption, welcomeAllow, welcomeFooter, welcomeDone
     case notifyBlocked, notifyOpenSettings, notifyAllowed, launchAtLoginRefused
     case reportIssue, copyDiagnostics, diagnosticsCopied, diagnosticsNote, notifySubtitleDesktop
 
-    // Added after 0.2.0: opening Wakey while another version of it runs
+    // Added in 0.3.0: opening Wakey while another version of it runs
     case otherVersionTitle, otherVersionMessage, otherVersionReplace, cancel
 }
 
@@ -222,9 +222,9 @@ public enum L10n {
         .detectionNote: "Wakey only checks app status. It never reads your prompts or code.",
         .versionFormat: "Version %@",
         .whatsNew: "What’s new",
-        .whatsNew1: "Stay awake only while a remote session is connected",
-        .whatsNew2: "Notifications when Wakey lets the Mac sleep",
-        .whatsNew3: "Time left on the timer in the menu bar",
+        .whatsNew1: "Claude Code in the Claude app is detected again",
+        .whatsNew2: "In clamshell, lid mode stays on when the display turns off",
+        .whatsNew3: "The menu says more plainly what Wakey is doing",
         .openChangelog: "Full changelog",
         .openReadme: "README",
         .terminalAgentName: "Terminal agent",
@@ -414,9 +414,9 @@ public enum L10n {
         .detectionNote: "Wakey는 앱 상태만 확인해요. 프롬프트나 코드는 읽지 않아요.",
         .versionFormat: "버전 %@",
         .whatsNew: "새로운 기능",
-        .whatsNew1: "원격 접속 중일 때만 깨어 있기",
-        .whatsNew2: "Mac이 잠들 수 있게 되면 알림",
-        .whatsNew3: "메뉴 막대에 타이머 남은 시간 표시",
+        .whatsNew1: "Claude 앱의 Claude Code를 다시 감지해요",
+        .whatsNew2: "클램쉘에서 모니터를 꺼도 덮개 모드가 유지돼요",
+        .whatsNew3: "Wakey가 하는 일을 메뉴에서 더 분명히 알려 줘요",
         .openChangelog: "전체 변경 내역",
         .openReadme: "README",
         .terminalAgentName: "터미널 에이전트",
@@ -607,9 +607,9 @@ public enum L10n {
         .detectionNote: "Wakeyはアプリの状態だけを確認します。プロンプトやコードは読みません。",
         .versionFormat: "バージョン %@",
         .whatsNew: "新機能",
-        .whatsNew1: "リモート接続中だけ起きておく",
-        .whatsNew2: "Macがスリープできるようになったら通知",
-        .whatsNew3: "メニューバーにタイマーの残り時間を表示",
+        .whatsNew1: "ClaudeアプリのClaude Codeを再び検出できます",
+        .whatsNew2: "クラムシェルで外部ディスプレイをオフにしても蓋モードが続きます",
+        .whatsNew3: "Wakeyが何をしているか、メニューでわかりやすく伝えます",
         .openChangelog: "すべての変更履歴",
         .openReadme: "README",
         .terminalAgentName: "ターミナルのエージェント",
